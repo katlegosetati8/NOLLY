@@ -684,6 +684,16 @@ html, body { overflow-x: clip; }
         scroll-behavior: auto !important;
     }
 }
+
+/* ---------- safety banner ---------- */
+.safe { padding: 46px 5%; background: linear-gradient(160deg, rgba(4,6,31,.92), rgba(10,26,110,.9)); border-top: 2px solid var(--gold); border-bottom: 2px solid var(--gold); }
+.safe .container { text-align: center; }
+.safe h2 { font-family: 'Playfair Display', serif; color: var(--gold); font-size: clamp(24px, 4vw, 32px); margin-bottom: 6px; }
+.safe .safe-sub { color: #dbe3ff; font-size: 15px; margin-bottom: 22px; }
+.safe-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; text-align: left; }
+.safe-item { background: rgba(12,18,60,.7); border: 1px solid rgba(226,178,76,.45); border-radius: 16px; padding: 16px; font-size: 14px; line-height: 1.55; color: #eef1ff; }
+.safe-item b { display: block; color: var(--gold); margin-bottom: 4px; font-size: 15px; }
+.safe-note { margin-top: 18px; font-size: 12px; color: #aab4e6; }
 </style>
 </head>
  
@@ -921,6 +931,22 @@ html, body { overflow-x: clip; }
  
 </div>
  
+</div>
+</section>
+ 
+<!-- SAFETY BANNER -->
+<section class="safe" id="safety" aria-labelledby="safeTitle">
+<div class="container">
+<h2 id="safeTitle">🔒 You and your account are protected</h2>
+<p class="safe-sub">We take care of your details, so you can order with confidence.</p>
+<div class="safe-grid">
+<div class="safe-item"><b>🔑 Secure login</b>Your password is handled by Google's Firebase login. Nolly never sees it.</div>
+<div class="safe-item"><b>✉️ Verified accounts</b>Every account is confirmed by email before an order can be placed.</div>
+<div class="safe-item"><b>⏱️ Automatic log-out</b>After 30 minutes of no activity you are logged out, so nobody else can use your account.</div>
+<div class="safe-item"><b>👁️ Private orders</b>Only you and Nolly can see your orders and the logos you send. Other customers cannot.</div>
+<div class="safe-item"><b>🗑️ You are in control</b>Change your details or delete your account at any time from the account button.</div>
+</div>
+<p class="safe-note">Tip: never share your password with anyone, and log out when using a shared phone or computer.</p>
 </div>
 </section>
  

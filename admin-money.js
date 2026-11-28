@@ -63,3 +63,68 @@
     });
   });
 })();
+
+/* Admin "Customers" tab (best customers first) and "Messages" tab (ready-made WhatsApp messages). */
+(function () {
+  if (typeof auth === "undefined" || !auth) return;
+  const R = n => "R" + (Number(n) || 0).toFixed(2).replace(/\.00$/, "");
+  const $ = id => document.getElementById(id);
+  let ords = [], started = false, edited = false;
+
+  document.querySelector(".tabs").insertAdjacentHTML("beforeend", '<button class="tab" data-tab="customers" type="button">👥 Customers</button><button class="tab" data-tab="messages" type="button">💬 Messages</button>');
+  document.querySelector("main").insertAdjacentHTML("beforeend",
+    '<section class="panel" id="tab-customers" hidden><h2>Customers</h2><p class="hint">Everyone who has ordered, best customers first. Cancelled orders are not counted.</p><div id="custList"></div></section>' +
+    '<section class="panel" id="tab-messages" hidden><h2>WhatsApp messages</h2><p class="hint">Pick an order, choose a message, and WhatsApp opens with it already written. Nothing is sent until you press send in WhatsApp. The order must have a phone number saved.</p>' +
+    '<div class="card"><label for="msgOrder">Order</label><select id="msgOrder"></select>' +
+    '<label for="msgType">Message</label><select id="msgType"><option value="ready">Order is ready</option><option value="reminder">Payment reminder</option><option value="thanks">Thank you</option></select>' +
+    '<label for="msgText">Message (you can change the words)</label><textarea id="msgText" style="min-height:130px"></textarea>' +
+    '<button class="btn wa" id="msgGo" type="button" style="margin-top:12px">Open WhatsApp</button><p class="msg" id="msgNote"></p></div></section>');
+
+  auth.onAuthStateChanged(u => {
+    if (!u || started) return; started = true;
+    db.collection("orders").orderBy("createdAt", "desc").onSnapshot(s => { ords = s.docs.map(d => Object.assign({ id: d.id }, d.data())); drawCust(); drawMsgOrders(); });
+  });
+
+  function drawCust() {
+    const by = {};
+    ords.forEach(o => {
+      const k = o.uid || (o.email || "").toLowerCase() || o.name || o.id;
+      const c = by[k] || (by[k] = { name: "", email: "", phone: "", n: 0, total: 0, paid: 0, owed: 0 });
+      c.name = c.name || o.name || ""; c.email = c.email || o.email || ""; c.phone = c.phone || o.phone || "";
+      c.paid += o.paid || 0;
+      if (o.status !== "Cancelled") { c.n++; c.total += o.total || 0; c.owed += Math.max(0, (o.total || 0) - (o.paid || 0)); }
+    });
+    const list = Object.values(by).sort((a, b) => b.total - a.total);
+    const stat = (l, v, c) => '<div style="flex:1;min-width:90px"><div style="font-size:11px;color:var(--muted)">' + l + '</div><div style="font-size:17px;font-weight:800;color:' + (c || "var(--gold)") + '">' + v + "</div></div>";
+    $("custList").innerHTML = list.map((c, i) => {
+      const intl = toIntl(c.phone);
+      return '<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><b style="font-size:17px">' + (i === 0 ? "⭐ " : "#" + (i + 1) + " ") + esc(c.name || c.email || "Customer") + "</b><br><span style=\"color:var(--muted);font-size:13px\">" + esc(c.email) + (c.phone ? " &middot; " + esc(c.phone) : "") + "</span></div>" +
+        (intl ? '<a class="btn wa small" target="_blank" rel="noopener noreferrer" href="https://wa.me/' + intl + '">WhatsApp</a>' : "") + "</div>" +
+        '<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:12px">' + stat("Orders", c.n) + stat("Total ordered", R(c.total)) + stat("Total paid", R(c.paid), "#7be495") + stat("Owes", R(c.owed), c.owed > 0 ? "#ffb86b" : "#7be495") + "</div></div>";
+    }).join("") || '<div class="card">No customers yet.</div>';
+  }
+
+  function build(o, type) {
+    const first = String(o.name || "").trim().split(/\s+/)[0] || "there", owe = Math.max(0, (o.total || 0) - (o.paid || 0)), item = o.item || "order";
+    if (type === "ready") return "Hi " + first + ", your order (" + item + ") from Nolly Printing & Embroidery is ready for collection. " + (owe > 0 ? "The balance of " + R(owe) + " is payable when you collect. " : "") + "Thank you!";
+    if (type === "reminder") return "Hi " + first + ", a friendly reminder from Nolly Printing & Embroidery: " + (owe > 0 ? R(owe) + " is still outstanding on your order (" + item + "). Total " + R(o.total) + ", paid " + R(o.paid || 0) + ". Thank you!" : "your order (" + item + ") is fully paid. Thank you!");
+    return "Hi " + first + ", thank you for your order from Nolly Printing & Embroidery! We really appreciate your support. 💛";
+  }
+  const cur = () => ords.find(o => o.id === $("msgOrder").value);
+  function fillText() { const o = cur(); $("msgText").value = o ? build(o, $("msgType").value) : ""; edited = false; }
+  function drawMsgOrders() {
+    const keep = $("msgOrder").value, live = ords.filter(o => o.status !== "Cancelled");
+    $("msgOrder").innerHTML = live.map(o => '<option value="' + esc(o.id) + '">' + esc((o.name || o.email || "Customer") + " - " + (o.item || "")) + " (" + esc(o.status || "New") + ")" + (o.phone ? "" : " - no phone") + "</option>").join("") || "<option value=''>No orders yet</option>";
+    if (keep && live.some(o => o.id === keep)) $("msgOrder").value = keep;
+    if (!edited) fillText();
+  }
+  $("msgOrder").addEventListener("change", fillText);
+  $("msgType").addEventListener("change", fillText);
+  $("msgText").addEventListener("input", () => { edited = true; });
+  $("msgGo").onclick = () => {
+    const o = cur(); if (!o) return setMsg($("msgNote"), "Choose an order first.", true);
+    const intl = toIntl(o.phone); if (!intl) return setMsg($("msgNote"), "This order has no phone number saved, so WhatsApp cannot open.", true);
+    setMsg($("msgNote"), "");
+    window.open("https://wa.me/" + intl + "?text=" + encodeURIComponent($("msgText").value), "_blank", "noopener");
+  };
+})();

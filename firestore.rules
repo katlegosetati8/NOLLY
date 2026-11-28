@@ -16,7 +16,8 @@ service cloud.firestore {
     match /orders/{id} {
       allow read: if isAdmin() || (request.auth != null && resource.data.uid == request.auth.uid);
       allow create: if request.auth != null && request.resource.data.uid == request.auth.uid
-                    && request.resource.data.paid == 0 && request.resource.data.status == 'New';
+                    && request.resource.data.paid == 0 && request.resource.data.status == 'New'
+                    && request.auth.token.email_verified == true;
       allow update, delete: if isAdmin();
     }
   }
